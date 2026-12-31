@@ -1,0 +1,26 @@
+[project]
+name = "vanta-vision"
+version = "0.1.0"
+description = "VANTA visual anomaly detection: training, evaluation and inference"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "anomalib>=2.2,<3",
+  "fastapi",
+  "uvicorn",
+  "python-multipart",
+  "onnx",
+  "onnxruntime",
+  "onnxscript",
+  "opencv-python-headless",
+  "scikit-learn",
+  "pillow",
+  "psutil",
+]
+[dependency-groups]
+dev = ["pytest", "httpx", "ruff"]
+[tool.uv]
+package = false
+[tool.pytest.ini_options]
+pythonpath = ["."]
+[tool.ruff]
+line-length = 110

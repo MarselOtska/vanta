@@ -1,0 +1,11 @@
+# Local database only. The services run from source, see the README.
+name: vanta
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: vanta, POSTGRES_PASSWORD: local-dev-only, POSTGRES_DB: vanta }
+    ports: ["127.0.0.1:5442:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "vanta"], interval: 2s, retries: 20 }
+volumes:
+  postgres:
