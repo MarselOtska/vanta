@@ -1,4 +1,5 @@
-# Local database only. The services run from source, see the README.
+# Local infrastructure only, bound to 127.0.0.1. The services run from source, see the README.
+# Every password here is a local default. Set the variables to override them, and never expose these ports.
 name: vanta
 services:
   postgres:
@@ -7,5 +8,45 @@ services:
     ports: ["127.0.0.1:5442:5432"]
     volumes: [postgres:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD", "pg_isready", "-U", "vanta"], interval: 2s, retries: 20 }
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    environment:
+      API_PASSWORD: ${VANTA_MQTT_API_PASSWORD:-local-dev-only}
+      SIMULATOR_PASSWORD: ${VANTA_MQTT_SIMULATOR_PASSWORD:-local-dev-only}
+    ports: ["127.0.0.1:1885:1883"]
+    volumes: ["./mosquitto:/config:ro"]
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        umask 077
+        touch /tmp/passwords
+        mosquitto_passwd -b /tmp/passwords vanta-api "$$API_PASSWORD"
+        mosquitto_passwd -b /tmp/passwords vanta-simulator "$$SIMULATOR_PASSWORD"
+        cp /config/acl /tmp/acl
+        chown mosquitto /tmp/passwords /tmp/acl
+        exec mosquitto -c /config/mosquitto.conf
+    healthcheck: { test: ["CMD", "nc", "-z", "127.0.0.1", "1883"], interval: 2s, retries: 20 }
+
+  # Optional: docker compose --profile n8n up -d --wait, then automation/n8n/import.sh
+  n8n:
+    image: n8nio/n8n:3.7.9
+    profiles: [n8n]
+    environment:
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: "true"
+      N8N_INSTANCE_OWNER_EMAIL: owner@vanta.example
+      N8N_INSTANCE_OWNER_FIRST_NAME: Local
+      N8N_INSTANCE_OWNER_LAST_NAME: Owner
+      # bcrypt of Local-dev-only-1
+      N8N_INSTANCE_OWNER_PASSWORD_HASH: "${VANTA_N8N_PASSWORD_HASH:-$$2a$$10$$p8fMbyuF0ODaP.0gWtTHQeHGtiwqF6jd66nywaj8USsTTTEQfG/hK}"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:5679:5678"]
+    volumes: [n8n:/home/node/.n8n]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz/readiness"], interval: 5s, retries: 30 }
 volumes:
   postgres:
+  n8n:

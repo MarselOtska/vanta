@@ -173,7 +173,15 @@ public static class Workflows
             {
                 var given = Encoding.UTF8.GetBytes(request.Headers["X-Vanta-Workflow-Key"].ToString());
                 if (!CryptographicOperations.FixedTimeEquals(given, Encoding.UTF8.GetBytes(serviceKey))) return Results.Unauthorized();
-                if (await ExecuteAsync(db, id, step, "n8n", ct) is not { } done) return Results.NotFound();
+                (StepResult Step, OutboxMessage Run, Inspection? Inspection)? found;
+                try { found = await ExecuteAsync(db, id, step, "n8n", ct); }
+                catch (DbUpdateConcurrencyException)
+                {
+                    // The dispatcher stored the execution id, or the fallback ran this step, at the same moment. Look again once.
+                    db.ChangeTracker.Clear();
+                    found = await ExecuteAsync(db, id, step, "n8n", ct);
+                }
+                if (found is not { } done) return Results.NotFound();
                 if (done.Inspection is not null) await live.Changed(done.Inspection);
                 return Results.Ok(new { RunId = id, Step = done.Step.Name, done.Step.Result, Finished = done.Run.ProcessedAt is not null });
             });

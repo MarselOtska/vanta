@@ -1,0 +1,6 @@
+# The simulator can only publish as the demo organisation. The API only listens.
+user vanta-simulator
+topic write vanta/demo/#
+
+user vanta-api
+topic read vanta/#
