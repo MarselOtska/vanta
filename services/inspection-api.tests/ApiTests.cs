@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
@@ -27,6 +28,7 @@ public class FakeVision : IVision
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     const string Key = "test-signing-key-that-is-long-enough-123456";
+    public const string WorkflowKey = "test-workflow-key-123456";
     readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
     readonly string media = Path.Combine(Path.GetTempPath(), "vanta-tests-" + Guid.NewGuid());
     public FakeVision Vision { get; } = new();
@@ -38,6 +40,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             ["Auth:SigningKey"] = Key, ["Media:SigningKey"] = "media-key", ["Media:Root"] = media, ["Demo:Enabled"] = "true",
             ["Database:Migrate"] = "true", ["Workers:Enabled"] = "false", ["Vision:Url"] = "http://unused", ["Vision:Key"] = "x",
+            ["Auth:LoginsPerMinute"] = "10000", ["Workflow:Key"] = WorkflowKey,
             ["ConnectionStrings:Vanta"] = postgres.GetConnectionString(),
         }) builder.UseSetting(k, v);
         builder.ConfigureTestServices(s => s.AddSingleton<IVision>(Vision));
@@ -72,9 +75,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         while (await worker.StepAsync(default)) { }
     }
 
-    public async Task Deliver()
+    public async Task Deliver(string? url = null, HttpMessageHandler? n8n = null)
     {
-        var worker = new OutboxWorker(Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<OutboxWorker>.Instance);
+        var config = new ConfigurationBuilder().AddInMemoryCollection([new("Workflow:Url", url), new("Workflow:Key", WorkflowKey)]).Build();
+        var worker = new OutboxWorker(Services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OutboxWorker>.Instance, n8n);
         while (await worker.StepAsync(default)) { }
     }
 }

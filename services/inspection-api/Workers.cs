@@ -123,61 +123,12 @@ public class InspectionWorker(IServiceScopeFactory scopes, ILogger<InspectionWor
         {
             i.MoveTo(state, "system", note);
             i.FailureReason = state == InspectionState.Failed ? note : null;
+            if (state == InspectionState.ReviewRequired) await Workflows.EnqueueAsync(db, i.OrganizationId, "review.requested", i.Id.ToString(), i.Id, ct);
+            if (state != InspectionState.Failed && (i.Edge is not null || i.ReceivedAt - i.CapturedAt > TimeSpan.FromMinutes(5)))
+                await Workflows.EnqueueAsync(db, i.OrganizationId, "offline.synced", i.Id.ToString(), i.Id, ct);
             await db.SaveChangesAsync(ct);
             await live.Changed(i);
             return true;
         }
-    }
-}
-
-/// <summary>Turns approvals into simulated work orders. Delivery is at-least-once; the handler is idempotent.</summary>
-public class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWorker> log) : BackgroundService
-{
-    const int MaxAttempts = 5;
-
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            var worked = false;
-            try { worked = await StepAsync(ct); }
-            catch (Exception e) when (e is not OperationCanceledException) { log.LogError(e, "Outbox step failed"); }
-            if (!worked) await Task.Delay(400, ct);
-        }
-    }
-
-    public async Task<bool> StepAsync(CancellationToken ct)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<VantaDb>();
-        var message = await db.Outbox.Where(x => x.ProcessedAt == null && x.Attempts < MaxAttempts)
-            .OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct);
-        if (message is null) return false;
-        try
-        {
-            var inspection = await db.Inspections.IgnoreQueryFilters().Include(x => x.WorkOrder).Include(x => x.Asset)
-                .SingleAsync(x => x.Id == message.InspectionId, ct);
-            if (inspection.WorkOrder is null)
-            {
-                inspection.WorkOrder = new WorkOrder
-                {
-                    Id = Guid.CreateVersion7(), OrganizationId = inspection.OrganizationId, InspectionId = inspection.Id,
-                    Number = $"WO-SIM-{inspection.Number:D5}", CreatedAt = DateTimeOffset.UtcNow,
-                    Title = $"Check visual anomaly on {inspection.Asset!.Tag}",
-                };
-                db.Add(inspection.WorkOrder);
-                inspection.MoveTo(InspectionState.WorkOrderCreated, "system", inspection.WorkOrder.Number);
-            }
-            message.ProcessedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(ct);
-            await scope.ServiceProvider.GetRequiredService<Live>().Changed(inspection);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            log.LogError(e, "Outbox message {MessageId} failed", message.Id);
-            await db.Outbox.Where(x => x.Id == message.Id).ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Attempts, x => x.Attempts + 1).SetProperty(x => x.LastError, e.Message), ct);
-        }
-        return true;
     }
 }

@@ -21,10 +21,21 @@ public class VantaDb(DbContextOptions<VantaDb> options, Tenant tenant) : DbConte
     public DbSet<InspectionEvent> Events => Set<InspectionEvent>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<AuditEvent> Audit => Set<AuditEvent>();
+    public DbSet<TelemetryReading> Telemetry => Set<TelemetryReading>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<User>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+        b.Entity<Organization>().HasIndex(x => x.Slug).IsUnique();
+        // Users have no query filter: sign-in has no tenant yet. Every other use filters by organisation explicitly.
+        b.Entity<User>(e =>
+        {
+            e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.Active).HasDefaultValue(true).HasSentinel(true);
+        });
         b.Entity<Asset>(e =>
         {
             e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
@@ -39,6 +50,7 @@ public class VantaDb(DbContextOptions<VantaDb> options, Tenant tenant) : DbConte
             e.Property(x => x.State).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Version).IsRowVersion();
             e.OwnsMany(x => x.Regions, r => r.ToJson());
+            e.OwnsOne(x => x.Edge, r => r.ToJson());
             e.HasIndex(x => new { x.OrganizationId, x.IdempotencyKey }).IsUnique();
             e.HasIndex(x => new { x.OrganizationId, x.ReceivedAt });
             e.HasIndex(x => x.State);
@@ -56,7 +68,36 @@ public class VantaDb(DbContextOptions<VantaDb> options, Tenant tenant) : DbConte
         // One work order per inspection is enforced by the unique index behind the one-to-one key.
         b.Entity<WorkOrder>().HasQueryFilter(x => x.OrganizationId == OrgId);
         b.Entity<WorkOrder>().Property(x => x.Id).ValueGeneratedNever();
-        b.Entity<OutboxMessage>().HasIndex(x => x.CreatedAt).HasFilter("\"ProcessedAt\" IS NULL");
+        b.Entity<OutboxMessage>(e =>
+        {
+            e.HasIndex(x => x.CreatedAt).HasFilter("\"ProcessedAt\" IS NULL");
+            e.HasIndex(x => new { x.OrganizationId, x.Key }).IsUnique();
+            e.OwnsMany(x => x.Steps, s => s.ToJson());
+            e.Property(x => x.Version).IsRowVersion();
+        });
+        b.Entity<Notification>(e =>
+        {
+            e.HasIndex(x => new { x.OrganizationId, x.CreatedAt });
+            e.HasQueryFilter(x => x.OrganizationId == OrgId);
+        });
+        b.Entity<Report>(e =>
+        {
+            e.Property(x => x.Content).HasColumnType("jsonb");
+            e.HasIndex(x => new { x.OrganizationId, x.Kind, x.Day }).IsUnique();
+            e.HasQueryFilter(x => x.OrganizationId == OrgId);
+        });
+        b.Entity<AuditEvent>(e =>
+        {
+            e.HasIndex(x => new { x.OrganizationId, x.At });
+            e.HasQueryFilter(x => x.OrganizationId == OrgId);
+        });
+        b.Entity<TelemetryReading>(e =>
+        {
+            e.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId);
+            e.HasIndex(x => new { x.AssetId, x.At }).IsUnique();
+            e.HasIndex(x => x.At);
+            e.HasQueryFilter(x => x.OrganizationId == OrgId);
+        });
     }
 }
 
@@ -65,22 +106,31 @@ public static class Seed
     public static readonly Guid DemoOrg = Guid.Parse("0197a000-0000-7000-8000-000000000001");
     public static readonly Guid OtherOrg = Guid.Parse("0197a000-0000-7000-8000-000000000002");
 
+    /// <summary>Adds whatever demo data is missing, so an existing demo database gains new roles on upgrade.</summary>
     public static async Task RunAsync(VantaDb db)
     {
-        if (await db.Organizations.AnyAsync()) return;
-        db.AddRange(new Organization { Id = DemoOrg, Name = "VANTA Demo Works" },
-                    new Organization { Id = OtherOrg, Name = "Second Demo Tenant" });
+        foreach (var (id, name, slug) in new[] { (DemoOrg, "VANTA Demo Works", "demo"), (OtherOrg, "Second Demo Tenant", "second") })
+        {
+            var org = await db.Organizations.FindAsync(id);
+            if (org is null) db.Add(org = new Organization { Id = id, Name = name });
+            org.Slug ??= slug;
+        }
         foreach (var (org, name, role) in new[]
         {
             (DemoOrg, "Demo Technician", Roles.Technician), (DemoOrg, "Demo Supervisor", Roles.Supervisor),
-            (DemoOrg, "Demo Quality Engineer", Roles.QualityEngineer), (OtherOrg, "Other Supervisor", Roles.Supervisor),
+            (DemoOrg, "Demo Quality Engineer", Roles.QualityEngineer), (DemoOrg, "Demo Plant Manager", Roles.PlantManager),
+            (DemoOrg, "Demo Administrator", Roles.Administrator), (OtherOrg, "Other Supervisor", Roles.Supervisor),
+            (OtherOrg, "Other Administrator", Roles.Administrator),
         })
-            db.Add(new User { Id = Guid.CreateVersion7(), OrganizationId = org, Name = name, Role = role });
-        db.AddRange(
-            new Asset { Id = Guid.CreateVersion7(), OrganizationId = DemoOrg, Tag = "MOTOR-AX-042",
-                Name = "Axial drive motor, flange nuts", Location = "Mannheim / Demo Plant", Category = "metal_nut" },
-            new Asset { Id = Guid.CreateVersion7(), OrganizationId = OtherOrg, Tag = "PUMP-B-007",
-                Name = "Coolant pump, housing nuts", Location = "Second Plant", Category = "metal_nut" });
+            if (!await db.Users.AnyAsync(x => x.OrganizationId == org && x.Name == name && x.Email == null))
+                db.Add(new User { Id = Guid.CreateVersion7(), OrganizationId = org, Name = name, Role = role });
+        foreach (var (org, tag, name, location) in new[]
+        {
+            (DemoOrg, "MOTOR-AX-042", "Axial drive motor, flange nuts", "Mannheim / Demo Plant"),
+            (OtherOrg, "PUMP-B-007", "Coolant pump, housing nuts", "Second Plant"),
+        })
+            if (!await db.Assets.IgnoreQueryFilters().AnyAsync(x => x.OrganizationId == org && x.Tag == tag))
+                db.Add(new Asset { Id = Guid.CreateVersion7(), OrganizationId = org, Tag = tag, Name = name, Location = location, Category = "metal_nut" });
         await db.SaveChangesAsync();
     }
 }
