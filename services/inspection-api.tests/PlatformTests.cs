@@ -375,4 +375,18 @@ public class PlatformTests(ApiFactory app) : IClassFixture<ApiFactory>, IAsyncLi
         Assert.Contains(id, own.GetProperty("runs").ToString());
         Assert.Equal(0, (await Get(outsider, "/api/workflows")).GetProperty("runs").GetArrayLength());
     }
+
+    [Fact]
+    public async Task Phones_download_only_configured_models_and_only_when_signed_in()
+    {
+        var listed = await Get(tech, "/api/edge/models");
+        var model = Assert.Single(listed.EnumerateArray());
+        Assert.Equal("phone-1", model.GetProperty("modelVersion").GetString());
+        Assert.False(model.TryGetProperty("config", out _));
+        Assert.Equal([1, 2, 3], await tech.GetByteArrayAsync("/api/edge/models/phone-1/file"));
+        Assert.Equal(HttpStatusCode.NotFound, (await tech.GetAsync("/api/edge/models/unlisted-1/file")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await tech.GetAsync("/api/edge/models/..%2Funlisted/file")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync("/api/edge/models")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync("/api/edge/models/phone-1/file")).StatusCode);
+    }
 }

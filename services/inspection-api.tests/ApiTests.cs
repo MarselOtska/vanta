@@ -36,11 +36,19 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        Directory.CreateDirectory(Path.Combine(media, "models/manifests"));
+        Directory.CreateDirectory(Path.Combine(media, "models/artifacts"));
+        foreach (var name in new[] { "phone", "unlisted" })
+        {
+            File.WriteAllText(Path.Combine(media, "models/manifests", name + ".json"), JsonSerializer.Serialize(new { modelId = name, modelVersion = name + "-1", file = name + ".onnx", threshold = 2, config = new { seed = 42 } }));
+            File.WriteAllBytes(Path.Combine(media, "models/artifacts", name + ".onnx"), [1, 2, 3]);
+        }
         foreach (var (k, v) in new Dictionary<string, string>
         {
             ["Auth:SigningKey"] = Key, ["Media:SigningKey"] = "media-key", ["Media:Root"] = media, ["Demo:Enabled"] = "true",
             ["Database:Migrate"] = "true", ["Workers:Enabled"] = "false", ["Vision:Url"] = "http://unused", ["Vision:Key"] = "x",
             ["Auth:LoginsPerMinute"] = "10000", ["Workflow:Key"] = WorkflowKey,
+            ["Edge:Root"] = Path.Combine(media, "models"), ["Edge:Models:0"] = "phone", ["Edge:Models:1"] = "never-built",
             ["ConnectionStrings:Vanta"] = postgres.GetConnectionString(),
         }) builder.UseSetting(k, v);
         builder.ConfigureTestServices(s => s.AddSingleton<IVision>(Vision));

@@ -6,6 +6,7 @@ const api = process.env.API_URL ?? "http://127.0.0.1:5180";
 
 const config: NextConfig = {
   turbopack: { root },
+  transpilePackages: ["@vanta/motor"],
   poweredByHeader: false,
   // Same origin for the browser, so the API needs no CORS policy.
   rewrites: async () => ["api", "media", "hubs"].map((p) => ({ source: `/${p}/:path*`, destination: `${api}/${p}/:path*` })),

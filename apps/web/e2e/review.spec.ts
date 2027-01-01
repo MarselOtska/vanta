@@ -1,17 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import path from "node:path";
+import { enter } from "./enter";
 
 // Images come from the locally downloaded dataset, which is not redistributed with this repository.
 const images = path.join(__dirname, "../../../data/mvtec/metal_nut/test");
 const shots = process.env.SHOTS;
 
-async function enter(page: Page, role: string) {
-  await page.goto("/sign-in");
-  await page.getByRole("button", { name: role }).click();
-  await expect(page).toHaveURL(/overview/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-}
 async function send(page: Page, file: string) {
   await page.goto("/capture");
   await page.getByLabel("Choose an image").setInputFiles(path.join(images, file));
@@ -31,10 +26,15 @@ test("a flagged part goes from capture to a simulated work order", async ({ brow
   await enter(supervisor, "Supervisor");
   await supervisor.goto(technician.url());
   await expect(supervisor.locator(".heat")).toBeVisible();
+  await supervisor.getByLabel("Component").selectOption("rotor");
   await supervisor.getByLabel("Note for the record").fill("Bent tooth, seen on the original image.");
   await supervisor.getByRole("button", { name: "Confirm anomaly, create work order" }).click();
   await expect(supervisor.getByText("Simulated work order")).toBeVisible({ timeout: 30_000 });
-  await expect(technician.getByText(/WO-SIM-/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(technician.locator("main").getByText(/WO-SIM-/).first()).toBeVisible({ timeout: 30_000 });
+
+  await supervisor.goto("/digital-twin");
+  await supervisor.getByRole("button", { name: /^Rotor/ }).click();
+  await expect(supervisor.locator(`.linked a[href="${new URL(technician.url()).pathname}"]`)).toBeVisible();
 });
 
 test("a photo that cannot be read is refused with a reason", async ({ page }) => {
@@ -48,6 +48,7 @@ test("a photo that cannot be read is refused with a reason", async ({ page }) =>
 
 for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
   test(`pages fit and pass axe at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(300_000);
     await page.setViewportSize({ width, height });
     await page.goto("/sign-in");
     if (shots) await page.screenshot({ path: `${shots}/sign-in-${width}.png` });
@@ -55,7 +56,8 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080
     await send(page, "scratch/000.png");
     await expect(page.locator(".score")).toBeVisible({ timeout: 60_000 });
     const detail = new URL(page.url()).pathname;
-    for (const [name, url] of [["inspection", detail], ["overview", "/overview"], ["inspections", "/inspections"], ["capture", "/capture"], ["model-lab", "/model-lab"]]) {
+    for (const [name, url] of [["inspection", detail], ["overview", "/overview"], ["inspections", "/inspections"], ["capture", "/capture"], ["model-lab", "/model-lab"],
+      ["reviews", "/reviews"], ["compare", "/compare"], ["live", "/live"], ["assets", "/assets"], ["digital-twin", "/digital-twin"], ["automation", "/automation"], ["reports", "/reports"]]) {
       await page.goto(url);
       await expect(page.locator("main h1")).toBeVisible();
       await page.waitForLoadState("networkidle");

@@ -1,8 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { call, decisionLabel, num, type Overview, type Summary, time } from "@/lib/api";
-import { Failure, ScoreRule, Source } from "@/lib/ui";
+import { call, can, decisionLabel, num, type Overview, type Summary, time } from "@/lib/api";
+import { Failure, Photo, ScoreRule, Source } from "@/lib/ui";
 
 export default function Page() {
   const stats = useQuery({ queryKey: ["overview"], queryFn: () => call<Overview>("/overview") });
@@ -18,19 +18,19 @@ export default function Page() {
       <h1>{total === 0 ? "Nothing is waiting for review" : `${total} ${total === 1 ? "inspection needs" : "inspections need"} a decision`}</h1>
       {next ? (
         <section className="next" aria-label="Next in queue">
-          <Link href={`/inspections/${next.id}`} className="frame"><img src={next.imageUrl} alt={`Capture ${next.code} of ${next.asset}`} /></Link>
+          <Link href={`/inspections/${next.id}`} className="frame"><Photo of={next} alt={`Capture ${next.code} of ${next.asset}`} /></Link>
           <div>
             <p className="mono muted">{next.code}</p>
             <h2>{next.decision && decisionLabel[next.decision]}</h2>
             <p className="muted">{next.asset}, {next.location}. Captured {time(next.capturedAt)}. <Source of={next.source} /></p>
             <ScoreRule score={next.anomalyScore} threshold={next.threshold} />
-            <Link className="button primary" href={`/inspections/${next.id}`}>Review this inspection</Link>
+            <Link className="button primary" href={`/inspections/${next.id}`}>{can("review") ? "Review this inspection" : "Open this inspection"}</Link>
             {rest.length > 0 && <ol className="upnext">{rest.map((x) => (
               <li key={x.id}><Link href={`/inspections/${x.id}`}><span className="mono">{x.code}</span><span>{x.decision && decisionLabel[x.decision]}</span>
                 <ScoreRule compact score={x.anomalyScore} threshold={x.threshold} /></Link></li>))}</ol>}
           </div>
         </section>
-      ) : <p className="lead">New captures appear here as soon as they are analysed. <Link href="/capture">Capture a part</Link></p>}
+      ) : <p className="lead">New captures appear here as soon as they are analysed. {can("capture") && <Link href="/capture">Capture a part</Link>}</p>}
       <dl className="ledger">
         <div><dt>Inspections</dt><dd>{s.total}</dd></div>
         <div><dt>Flagged by the model</dt><dd>{s.flagged}</dd></div>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { type State, type Summary, stateLabel } from "./api";
+import Link from "next/link";
+import { decisionLabel, type State, type Summary, stateLabel, type Telemetry, time } from "./api";
 
 const tone: Partial<Record<State, string>> = {
   ReviewRequired: "warning", NeedsRetake: "warning", Failed: "critical", Captured: "info", Processing: "info",
@@ -37,3 +38,27 @@ export function Failure({ error, retry }: { error: Error; retry?: () => void }) 
 
 export const Source = ({ of }: { of: Summary["source"] }) =>
   <span className="source">{of === "live" ? "Live capture" : of === "recorded" ? "Recorded image" : "Synthetic image"}</span>;
+
+/** A capture, or a plain statement that it no longer exists. */
+export const Photo = ({ of, alt, small }: { of: Pick<Summary, "imageUrl">; alt: string; small?: boolean }) =>
+  of.imageUrl ? <img src={of.imageUrl} alt={alt} {...(small && { width: 64, height: 64, loading: "lazy" as const })} />
+    : <span className={small ? "gone small" : "gone"}>{small ? "Deleted" : "The images of this inspection were deleted. The record remains."}</span>;
+
+export function Rows({ items }: { items: Summary[] }) {
+  return (
+    <ul className="rows">{items.map((x) => (
+      <li key={x.id}><Link href={`/inspections/${x.id}`}>
+        <Photo of={x} alt="" small />
+        <span className="id"><b className="mono">{x.code}</b><span className="muted">{x.asset}, {time(x.capturedAt)}</span></span>
+        <span>{x.decision ? decisionLabel[x.decision] : "No result"}<br /><Source of={x.source} /></span>
+        <ScoreRule compact score={x.anomalyScore} threshold={x.threshold} />
+        <StateTag state={x.state} />
+      </Link></li>))}</ul>
+  );
+}
+
+const feed: Record<Telemetry["status"], [string, string]> = {
+  online: ["info", "Receiving, simulated"], stale: ["warning", "No recent readings"], offline: ["critical", "Sensor offline"], never: ["done", "No sensor data yet"],
+};
+export const FeedTag = ({ status }: { status: Telemetry["status"] }) =>
+  <span className={`state ${feed[status][0]}`}><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden>{shape[feed[status][0]]}</svg>{feed[status][1]}</span>;

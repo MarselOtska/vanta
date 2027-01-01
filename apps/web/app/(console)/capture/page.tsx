@@ -1,8 +1,9 @@
 "use client";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { partLabel, parts } from "@vanta/motor/parts";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type Asset, call, type Summary } from "@/lib/api";
+import { type Asset, call, can, type Summary } from "@/lib/api";
 import { Failure } from "@/lib/ui";
 
 type Shot = { file: File; url: string; key: string; source: Summary["source"] };
@@ -12,6 +13,7 @@ export default function Page() {
   const router = useRouter();
   const assets = useQuery({ queryKey: ["assets"], queryFn: () => call<Asset[]>("/assets") });
   const [assetId, setAsset] = useState("");
+  const [component, setComponent] = useState("");
   const [shot, setShot] = useState<Shot>();
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url); }, [shot]);
   const chosen = assetId || assets.data?.[0]?.id;
@@ -29,18 +31,22 @@ export default function Page() {
     mutationFn: () => {
       const body = new FormData();
       body.set("image", shot!.file); body.set("assetId", chosen!); body.set("source", shot!.source);
+      if (component) body.set("component", component);
       body.set("capturedAt", new Date(shot!.file.lastModified).toISOString());
       return call<Summary>("/inspections", { method: "POST", body, headers: { "Idempotency-Key": shot!.key } });
     },
     onSuccess: (x) => router.push(`/inspections/${x.id}`),
   });
 
+  if (!can("capture")) return <><h1>Capture a part</h1><p className="lead">Technicians, supervisors and quality engineers capture parts. Your role can read the results.</p></>;
   if (assets.error) return <Failure error={assets.error} retry={() => assets.refetch()} />;
   return (
     <div className="capture">
       <h1>Capture a part</h1>
       <label className="field">Asset <select value={chosen ?? ""} onChange={(e) => setAsset(e.target.value)}>
         {assets.data?.map((a) => <option key={a.id} value={a.id}>{a.tag}, {a.name}</option>)}</select></label>
+      <label className="field">Component, if you know it <select value={component} onChange={(e) => setComponent(e.target.value)}>
+        <option value="">Not linked</option>{parts.map((p) => <option key={p} value={p}>{partLabel[p]}</option>)}</select></label>
       <div className="aim">{shot ? <img src={shot.url} alt="Photo to send" />
         : <p>Fill the frame with one part, from straight above, on a plain dark surface.</p>}</div>
       <div className="pickers">

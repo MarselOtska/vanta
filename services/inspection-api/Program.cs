@@ -124,6 +124,7 @@ var api = app.MapGroup("/api").RequireAuthorization();
 app.MapAccounts(api, signingKey, demo);
 app.MapWorkflows(api, config["Workflow:Key"] is { Length: >= 16 } key ? key : null);
 api.MapTelemetry();
+api.MapEdge(config);
 
 api.MapGet("/assets", async (VantaDb db) => await db.Assets.OrderBy(x => x.Tag)
     .Select(x => new { x.Id, x.Tag, x.Name, x.Location, x.Category }).ToListAsync());

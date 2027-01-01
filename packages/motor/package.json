@@ -1,0 +1,8 @@
+{
+  "name": "@vanta/motor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts", "./parts": "./parts.ts" },
+  "dependencies": { "three": "0.188.0", "@types/three": "0.188.0" }
+}
