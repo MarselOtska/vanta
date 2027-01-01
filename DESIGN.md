@@ -39,6 +39,22 @@ Only state changes move: the heatmap fades and the score marker slides once. `pr
 - Workflows are an ordered list of steps with the last real execution, not a decorative node graph.
 - Below 900px the bottom bar keeps the four daily pages and a More menu holds the rest.
 
+## Phone app
+- One hand, 390x844 first. The live picture fills the screen; everything touchable sits in the bottom third.
+- The four corners are not decoration: what is inside them is exactly the square that gets inspected and sent.
+- The mode (Server, Phone, Replay) is always written at the top. It says where the answer comes from.
+- A result made on the phone is called preliminary everywhere, until the server has decided.
+- Anchored labels exist only while a marker is tracked. When it is lost they fade within half a second and the status says so.
+  A heatmap is only ever drawn on a still photo.
+- 20px gutters, 48px targets, 76px shutter, 28px corners with a 2px line, 24px sheet radius. Words instead of unlabelled icons.
+
+## Marketing page
+- One machine, one scroll. The same motor as in the twin is the only hero object; type stays at the left edge and never sits on it.
+- Six chapters, each proves one thing. The detection chapter shows a recorded result with its real numbers, or says that none is
+  installed. No invented customers, counters or percentages.
+- Scroll position alone decides the picture, so scrolling back looks the same. Reduced motion and weak devices get still chapters.
+- Numbers are read from the model manifests at build time, never typed in.
+
 ## References studied
 - Seen as screenshots: Krea, Oz Gultekin, basement.studio, Mage, Matveyan, Novu. Taken from them: hairline structure
   over cards, small mono metadata against a large grotesk, a single accent on near-black.

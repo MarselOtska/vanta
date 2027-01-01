@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "VANTA",
+    "slug": "vanta",
+    "version": "0.1.0",
+    "scheme": "vanta",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080B0E",
+    "ios": {
+      "bundleIdentifier": "dev.vanta.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "VANTA photographs components for inspection and reads printed markers.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "VANTA connects to an inspection server on your own network."
+      }
+    },
+    "android": {
+      "package": "dev.vanta.mobile",
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-font",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "VANTA inspects recorded photos that you choose.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "onnxruntime-react-native"
+    ]
+  }
+}
