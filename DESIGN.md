@@ -64,3 +64,7 @@ Only state changes move: the heatmap fades and the score marker slides once. `pr
 
 For the operations pages: Hugging Face, Blockstream, GitHub Desktop, GitKraken (labels on leader lines), Scale and Krea,
 all through the Inspo archive.
+
+For the marketing page, seen as thumbnails through Inspo: GitHub Features, Superlist, GitHub Desktop, Warp, Newglyph. Read
+as text only: Liveblocks, n8n Features. Taken from them: left-aligned display type, a hero that is complete inside the
+first viewport, one vertical rhythm, and no centred gradient hero.

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VANTA. Industrial visual intelligence</title>
+<meta name="description" content="VANTA finds visual anomalies on industrial parts, shows where they are and takes each one to a human decision. Open source, with measured results.">
+<meta name="theme-color" content="#080B0E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23080B0E%27/%3E%3Cpath d=%27M6 8l10 17L26 8%27 fill=%27none%27 stroke=%27%23F1F4F7%27 stroke-width=%273%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="brand" href="#precision" aria-label="VANTA, back to the top">VANTA</a>
+  <nav aria-label="Main">
+    <a href="#detection">Detection</a>
+    <a href="#proof">Results</a>
+    <a href="https://github.com/MarselOtska/vanta">GitHub</a>
+  </nav>
+</header>
+
+<div class="stage" id="stage">
+  <div class="machine" id="machine" aria-hidden="true">
+    <img class="poster" id="poster" src="./motor.webp" alt="" width="1200" height="1200" fetchpriority="high">
+    <img class="poster" id="poster-open" src="./motor-open.webp" alt="" width="1200" height="1200" loading="lazy">
+    <canvas id="motor"></canvas>
+    <div class="beam" id="beam"></div>
+    <ul class="labels" id="labels"></ul>
+  </div>
+  <figure class="evidence" id="evidence">
+    <div class="picture">{{picture}}</div>
+    <div class="rule" role="img" aria-label="Score {{score}}, threshold {{threshold}}">
+      <span class="tick" style="left:{{thresholdAt}}"><i>threshold {{threshold}}</i></span>
+      <span class="mark" style="left:{{scoreAt}}"><i>score {{score}}</i></span>
+    </div>
+    <figcaption>Recorded result, not live. Test photo {{exampleFile}} from MVTec AD (CC BY-NC-SA 4.0).</figcaption>
+  </figure>
+</div>
+
+<main id="main">
+  <section id="precision"><div class="pin"><div class="copy">
+    <h1>SEE WHAT<br>OTHERS<br>MISS.</h1>
+    <p class="lead">Industrial visual intelligence. From camera to corrective action.</p>
+    <p class="actions"><a class="primary" href="{{demo}}">Launch interactive demo</a><a class="second" href="#proof">Explore the engineering</a></p>
+  </div></div></section>
+
+  <section id="scan"><div class="pin"><div class="copy">
+    <h2>A bad photo never becomes a good result.</h2>
+    <p>Each photo is measured before the model sees it. If it fails, VANTA asks for a new one and gives no verdict.</p>
+    <dl class="facts">
+      <div><dt>Sharpness</dt><dd>at least {{sharpness}}</dd></div>
+      <div><dt>Black pixels</dt><dd>at most {{dark}}</dd></div>
+      <div><dt>Blown-out pixels</dt><dd>at most {{bright}}</dd></div>
+    </dl>
+  </div></div></section>
+
+  <section id="detection"><div class="pin"><div class="copy">
+    <h2>It shows where to look.</h2>
+    <p>The model learned only from undamaged parts. Anything that looks different raises the score, and the heatmap shows the place.</p>
+    <p>A score is a distance from normal. It is not a probability, and VANTA never guesses the type of defect.</p>
+  </div></div></section>
+
+  <section id="understanding"><div class="pin"><div class="copy">
+    <h2>One surface belongs to a whole machine.</h2>
+    <p>Every inspection is tied to an asset and a part. Its digital twin puts findings beside temperature, vibration and current.</p>
+    <p class="note">In the demo those readings come from a simulator, and every chart says so.</p>
+  </div></div></section>
+
+  <section id="action"><div class="pin"><div class="copy">
+    <h2>Capture. Analyze.<br>Review. Resolve.</h2>
+    <p>The model raises its hand. A person decides, and the decision is kept.</p>
+  </div>
+  <ol class="steps" id="steps">
+    <li><h3>Capture</h3><p>With the phone or in the browser. Without a connection, photos wait on the phone and are sent once.</p></li>
+    <li><h3>Analyze</h3><p>Score, threshold, heatmap and model version are stored together. If the service is down, the inspection is marked failed.</p></li>
+    <li><h3>Review</h3><p>A reviewer confirms or rejects what was flagged. Who decided, and when, stays in the history.</p></li>
+    <li><h3>Resolve</h3><p>An approved finding can become a work order. Workflows notify the people who need to act.</p></li>
+  </ol></div></section>
+
+  <section id="proof" class="flat">
+    <div class="head">
+      <h2>Measured on {{total}} photos. Misses included.</h2>
+      <p>{{normal}} undamaged and {{damaged}} damaged metal nuts that neither model saw in training. One line is one photo.</p>
+    </div>
+    <div class="strips">
+      <div><h3>Server model</h3>{{strip}}</div>
+      <div><h3>Phone model <small>experimental</small></h3>{{stripPhone}}</div>
+      <p class="key"><span class="k-good">undamaged</span><span class="k-bad">damaged</span><span class="k-wrong">wrong side of the threshold</span><span class="k-limit">threshold</span></p>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Results of both models"><table>
+      <thead><tr><th scope="col">Result</th><th scope="col">Server model</th><th scope="col">Phone model</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Damaged parts flagged</th><td>{{found}}</td><td>{{foundPhone}}</td></tr>
+        <tr><th scope="row">False alarms</th><td>{{alarms}}</td><td>{{alarmsPhone}}</td></tr>
+        <tr><th scope="row">Image AUROC</th><td>{{auroc}}</td><td>{{aurocPhone}}</td></tr>
+        <tr><th scope="row">Pixel AUROC</th><td>{{pixel}}</td><td>{{pixelPhone}}</td></tr>
+        <tr><th scope="row">Time on a desktop CPU, P50 / P95</th><td>{{time}}</td><td>{{timePhone}}</td></tr>
+        <tr><th scope="row">Time on a phone</th><td>{{onPhone}}</td><td>{{onPhonePhone}}</td></tr>
+        <tr><th scope="row">Model file</th><td>{{size}}</td><td>{{sizePhone}}</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">One kind of part, one dataset, {{runtime}}. A different part needs its own photos and its own evaluation.</p>
+
+    <div class="build">
+      <h2>How it is built</h2>
+      <dl>
+        <div><dt>Phone and web</dt><dd>React Native and Next.js. The phone can run its own small model and labels the result preliminary.</dd></div>
+        <div><dt>Inspection API</dt><dd>ASP.NET Core and PostgreSQL. Roles, signed image links, retention and history are enforced here.</dd></div>
+        <div><dt>Vision service</dt><dd>PatchCore in ONNX Runtime behind FastAPI. Each result names the model version that made it.</dd></div>
+        <div><dt>Telemetry and workflows</dt><dd>MQTT for readings, n8n for notifications, and a built-in fallback when n8n is away.</dd></div>
+      </dl>
+      <p class="actions"><a class="primary" href="{{demo}}">Launch interactive demo</a><a class="second" href="https://github.com/MarselOtska/vanta">Read the code</a></p>
+    </div>
+    <footer><span>VANTA is open source under the MIT licence.</span><a href="https://github.com/MarselOtska/vanta/blob/HEAD/docs/model-cards/metal_nut.md">Model card</a></footer>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
